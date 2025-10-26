@@ -3,45 +3,62 @@ package com.example.petclinic
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.tooling.preview.Preview
-import com.example.petclinic.ui.theme.PetClinicTheme
-
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.remember
+import androidx.room.Room
+import com.example.petclinic.data.PetClinicDatabase
+import com.example.petclinic.data.PetClinicRepository
+import com.example.petclinic.ui.theme.Index
+import com.example.petclinic.ui.theme.Index
+import com.example.petclinic.viewmodel.PetClinicViewModel
+import android.Manifest
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.*
+import androidx.compose.ui.platform.LocalContext
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
+        NotificationUtils.createNotificationChannel(this)
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+
+        val db = Room.databaseBuilder(
+            applicationContext,
+            PetClinicDatabase::class.java,
+            "petclinic_db"
+        ).build()
+
+        val repo = PetClinicRepository(db.mascotaDao(), db.citaDao())
+
         setContent {
-            PetClinicTheme {
-                Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    Greeting(
-                        name = "Android",
-                        modifier = Modifier.padding(innerPadding)
-                    )
-                }
+            MaterialTheme {
+                val viewModel = remember { PetClinicViewModel(repo) }
+                viewModel.cargarDatos()
+                Index(viewModel)
+                SolicitarPermisoNotificaciones()
+
             }
         }
     }
 }
-
 @Composable
-fun Greeting(name: String, modifier: Modifier = Modifier) {
-    Text(
-        text = "Hello $name!",
-        modifier = modifier
+fun SolicitarPermisoNotificaciones() {
+    val context = LocalContext.current
+
+    val launcher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+        onResult = { isGranted ->
+            if (isGranted) {
+                println("✅ Permiso de notificaciones concedido.")
+            } else {
+                println("🚫 Permiso de notificaciones denegado.")
+            }
+        }
     )
-}
 
-@Preview(showBackground = true)
-@Composable
-fun GreetingPreview() {
-    PetClinicTheme {
-        Greeting("Android")
+    LaunchedEffect(Unit) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
     }
 }
